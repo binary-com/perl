@@ -22,7 +22,7 @@ my %fatpacked;
 
 $fatpacked{"App/cpanminus.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'APP_CPANMINUS';
   package App::cpanminus;
-  our $VERSION = "1.7044";
+  our $VERSION = "1.7049";
   
   =encoding utf8
   
@@ -98,8 +98,7 @@ $fatpacked{"App/cpanminus.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'A
   to be updated.
   
   You're recommended to update the software or system if you can. If
-  that is impossible or difficult, use the C<-k> option with curl or an
-  alternative URL, C<https://git.io/cpanm>
+  that is impossible or difficult, use the C<-k> option with curl.
   
   =head1 DEPENDENCIES
   
@@ -1988,28 +1987,6 @@ $fatpacked{"App/cpanminus/script.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\
       return $dir;
   }
   
-  sub verify_checksums_signature {
-      my($self, $chk_file) = @_;
-  
-      require Module::Signature; # no fatpack
-  
-      $self->chat("Verifying the signature of CHECKSUMS\n");
-  
-      my $rv = eval {
-          local $SIG{__WARN__} = sub {}; # suppress warnings
-          my $v = Module::Signature::_verify($chk_file);
-          $v == Module::Signature::SIGNATURE_OK();
-      };
-      if ($rv) {
-          $self->chat("Verified OK!\n");
-      } else {
-          $self->diag_fail("Verifying CHECKSUMS signature failed: $rv\n");
-          return;
-      }
-  
-      return 1;
-  }
-  
   sub verify_archive {
       my($self, $file, $uri, $dist) = @_;
   
@@ -2031,7 +2008,6 @@ $fatpacked{"App/cpanminus/script.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\
       }
   
       $self->diag_ok;
-      $self->verify_checksums_signature($chk_file) or return;
       $self->verify_checksum($file, $chk_file);
   }
   
@@ -4840,7 +4816,8 @@ CPAN_META
 
 $fatpacked{"CPAN/Meta/Check.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'CPAN_META_CHECK';
   package CPAN::Meta::Check;
-  $CPAN::Meta::Check::VERSION = '0.012';
+  # vi:noet:sts=2:sw=2:ts=2
+  $CPAN::Meta::Check::VERSION = '0.018';
   use strict;
   use warnings;
   
@@ -4849,20 +4826,22 @@ $fatpacked{"CPAN/Meta/Check.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   our @EXPORT_OK = qw/check_requirements requirements_for verify_dependencies/;
   our %EXPORT_TAGS = (all => [ @EXPORT, @EXPORT_OK ] );
   
-  use CPAN::Meta::Prereqs '2.132830';
+  use CPAN::Meta::Prereqs 2.132830;
   use CPAN::Meta::Requirements 2.121;
   use Module::Metadata 1.000023;
   
   sub _check_dep {
   	my ($reqs, $module, $dirs) = @_;
   
-  	$module eq 'perl' and return ($reqs->accepts_module($module, $]) ? () : sprintf "Your Perl (%s) is not in the range '%s'", $], $reqs->requirements_for_module($module));
+  	return $reqs->accepts_module($module, $]) ? () : sprintf "Your Perl (%s) is not in the range '%s'", $], $reqs->requirements_for_module($module) if $module eq 'perl';
   
   	my $metadata = Module::Metadata->new_from_module($module, inc => $dirs);
   	return "Module '$module' is not installed" if not defined $metadata;
+  
   	my $version = eval { $metadata->version };
-  	return "Missing version info for module '$module'" if $reqs->requirements_for_module($module) and not $version;
-  	return sprintf 'Installed version (%s) of %s is not in range \'%s\'', $version, $module, $reqs->requirements_for_module($module) if not $reqs->accepts_module($module, $version || 0);
+  	return sprintf 'Installed version (%s) of %s is not in range \'%s\'',
+  			(defined $version ? $version : 'undef'), $module, $reqs->requirements_for_module($module)
+  		if not $reqs->accepts_module($module, $version || 0);
   	return;
   }
   
@@ -4870,9 +4849,11 @@ $fatpacked{"CPAN/Meta/Check.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   	my ($reqs, $module, $dirs) = @_;
   	my $metadata = Module::Metadata->new_from_module($module, inc => $dirs);
   	return if not defined $metadata;
+  
   	my $version = eval { $metadata->version };
-  	return "Missing version info for module '$module'" if not $version;
-  	return sprintf 'Installed version (%s) of %s is in range \'%s\'', $version, $module, $reqs->requirements_for_module($module) if $reqs->accepts_module($module, $version);
+  	return sprintf 'Installed version (%s) of %s is in range \'%s\'',
+  			(defined $version ? $version : 'undef'), $module, $reqs->requirements_for_module($module)
+  		if $reqs->accepts_module($module, $version);
   	return;
   }
   
@@ -4917,7 +4898,7 @@ $fatpacked{"CPAN/Meta/Check.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   
   =head1 VERSION
   
-  version 0.012
+  version 0.018
   
   =head1 SYNOPSIS
   
@@ -4950,8 +4931,6 @@ $fatpacked{"CPAN/Meta/Check.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   =item * L<Test::CheckDeps|Test::CheckDeps>
   
   =item * L<CPAN::Meta|CPAN::Meta>
-  
-  =for comment # vi:noet:sts=2:sw=2:ts=2
   
   =back
   
@@ -19190,8 +19169,9 @@ MODULE_CPANFILE_REQUIREMENT
 
 $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'MODULE_METADATA';
   # -*- mode: cperl; tab-width: 8; indent-tabs-mode: nil; basic-offset: 2 -*-
-  # vim:ts=8:sw=2:et:sta:sts=2
-  package Module::Metadata; # git description: v1.000026-12-g9b12bf1
+  # vim:ts=8:sw=2:et:sta:sts=2:tw=78
+  package Module::Metadata; # git description: v1.000037-8-g92dec6c
+  # ABSTRACT: Gather package and POD information from perl module files
   
   # Adapted from Perl-licensed code originally distributed with
   # Module-Build by Ken Williams
@@ -19204,7 +19184,7 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   use strict;
   use warnings;
   
-  our $VERSION = '1.000027';
+  our $VERSION = '1.000038';
   
   use Carp qw/croak/;
   use File::Spec;
@@ -19221,7 +19201,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
       Log::Contextual->import('log_info',
         '-default_logger' => Log::Contextual::WarnLogger->new({ env_prefix => 'MODULE_METADATA', }),
       );
-    } else {
+    }
+    else {
       *log_info = sub (&) { warn $_[0]->() };
     }
   }
@@ -19263,9 +19244,20 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
     \s+                   # whitespace
     ($PKG_NAME_REGEXP)    # a package name
     \s*                   # optional whitespace
-    ($V_NUM_REGEXP)?        # optional version number
-    \s*                   # optional whitesapce
+    ($V_NUM_REGEXP)?      # optional version number
+    \s*                   # optional whitespace
     [;\{]                 # semicolon line terminator or block start (since 5.16)
+  }x;
+  
+  my $CLASS_REGEXP = qr{  # match a class declaration (core since 5.38)
+    ^[\s\{;]*             # intro chars on a line
+    class                 # the word 'class'
+    \s+                   # whitespace
+    ($PKG_NAME_REGEXP)    # a package name
+    \s*                   # optional whitespace
+    ($V_NUM_REGEXP)?      # optional version number
+    \s*                   # optional whitespace
+    [;\{]                 # semicolon line terminator or block start
   }x;
   
   my $VARNAME_REGEXP = qr{ # match fully-qualified VERSION name
@@ -19364,10 +19356,12 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
             if ( defined( $version ) ) {
               if ( $compare_versions->( $version, '!=', $p->{version} ) ) {
                 $err .= "  $p->{file} ($p->{version})\n";
-              } else {
+              }
+              else {
                 # same version declared multiple times, ignore
               }
-            } else {
+            }
+            else {
               $file    = $p->{file};
               $version = $p->{version};
             }
@@ -19401,7 +19395,7 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
         unless defined $args{version};
   
       croak "provides() does not support version '$args{version}' metadata"
-          unless grep { $args{version} eq $_ } qw/1.4 2/;
+          unless grep $args{version} eq $_, qw/1.4 2/;
   
       $args{prefix} = 'lib' unless defined $args{prefix};
   
@@ -19433,7 +19427,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   
       if ( $files ) {
         @files = @$files;
-      } else {
+      }
+      else {
         find( {
           wanted => sub {
             push @files, $_ if -f $_ && /\.pm$/;
@@ -19446,8 +19441,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
       # separating into primary & alternative candidates
       my( %prime, %alt );
       foreach my $file (@files) {
-        my $mapped_filename = File::Spec::Unix->abs2rel( $file, $dir );
-        my @path = split( /\//, $mapped_filename );
+        my $mapped_filename = File::Spec->abs2rel( $file, $dir );
+        my @path = File::Spec->splitdir( $mapped_filename );
         (my $prime_package = join( '::', @path )) =~ s/\.pm$//;
   
         my $pm_info = $class->new_from_file( $file );
@@ -19463,12 +19458,14 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
           if ( $package eq $prime_package ) {
             if ( exists( $prime{$package} ) ) {
               croak "Unexpected conflict in '$package'; multiple versions found.\n";
-            } else {
+            }
+            else {
               $mapped_filename = "$package.pm" if lc("$package.pm") eq lc($mapped_filename);
               $prime{$package}{file} = $mapped_filename;
               $prime{$package}{version} = $version if defined( $version );
             }
-          } else {
+          }
+          else {
             push( @{$alt{$package}}, {
                                       file    => $mapped_filename,
                                       version => $version,
@@ -19495,7 +19492,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
               $result->{err}
             };
   
-          } elsif ( defined( $result->{version} ) ) {
+          }
+          elsif ( defined( $result->{version} ) ) {
           # There is a primary package selected, and exactly one
           # alternative package
   
@@ -19515,19 +19513,22 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
               };
             }
   
-          } else {
+          }
+          else {
             # The prime package selected has no version so, we choose to
             # use any alternative package that does have a version
             $prime{$package}{file}    = $result->{file};
             $prime{$package}{version} = $result->{version};
           }
   
-          } else {
+          }
+          else {
           # no alt package found with a version, but we have a prime
           # package so we use it whether it has a version or not
           }
   
-        } else { # No primary package was selected, use the best alternative
+        }
+        else { # No primary package was selected, use the best alternative
   
           if ( $result->{err} ) {
             log_info {
@@ -19563,7 +19564,7 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   
     my $handle = delete $props{handle};
     my( %valid_props, @valid_props );
-    @valid_props = qw( collect_pod inc );
+    @valid_props = qw( collect_pod inc decode_pod );
     @valid_props{@valid_props} = delete( @props{@valid_props} );
     warn "Unknown properties: @{[keys %props]}\n" if scalar( %props );
   
@@ -19591,25 +19592,34 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
     }
     $self->_parse_fh($handle);
   
+    @{$self->{packages}} = __uniq(@{$self->{packages}});
+  
     unless($self->{module} and length($self->{module})) {
-      my ($v, $d, $f) = File::Spec->splitpath($self->{filename});
-      if($f =~ /\.pm$/) {
+      # CAVEAT (possible TODO): .pmc files not treated the same as .pm
+      if ($self->{filename} =~ /\.pm$/) {
+        my ($v, $d, $f) = File::Spec->splitpath($self->{filename});
         $f =~ s/\..+$//;
-        my @candidates = grep /$f$/, @{$self->{packages}};
-        $self->{module} = shift(@candidates); # punt
+        my @candidates = grep /(^|::)$f$/, @{$self->{packages}};
+        $self->{module} = shift(@candidates); # this may be undef
       }
       else {
-        if(grep /main/, @{$self->{packages}}) {
+        # this seems like an atrocious heuristic, albeit marginally better than
+        # what was here before. It should be rewritten entirely to be more like
+        # "if it's not a .pm file, it's not require()able as a name, therefore
+        # name() should be undef."
+        if ((grep /main/, @{$self->{packages}})
+            or (grep /main/, keys %{$self->{versions}})) {
           $self->{module} = 'main';
         }
         else {
+          # TODO: this should maybe default to undef instead
           $self->{module} = $self->{packages}[0] || '';
         }
       }
     }
   
     $self->{version} = $self->{versions}{$self->{module}}
-        if defined( $self->{module} );
+      if defined( $self->{module} );
   
     return $self;
   }
@@ -19625,6 +19635,7 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
       my $testfile = File::Spec->catfile($dir, $file);
       return [ File::Spec->rel2abs( $testfile ), $dir ]
         if -e $testfile and !-d _;  # For stuff like ExtUtils::xsubpp
+      # CAVEAT (possible TODO): .pmc files are not discoverable here
       $testfile .= '.pm';
       return [ File::Spec->rel2abs( $testfile ), $dir ]
         if -e $testfile;
@@ -19678,9 +19689,11 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
     my $encoding;
     if ( $buf eq "\x{FE}\x{FF}" ) {
       $encoding = 'UTF-16BE';
-    } elsif ( $buf eq "\x{FF}\x{FE}" ) {
+    }
+    elsif ( $buf eq "\x{FF}\x{FE}" ) {
       $encoding = 'UTF-16LE';
-    } elsif ( $buf eq "\x{EF}\x{BB}" ) {
+    }
+    elsif ( $buf eq "\x{EF}\x{BB}" ) {
       $buf = ' ';
       $count = read $fh, $buf, length $buf;
       if ( defined $count and $count >= 1 and $buf eq "\x{BF}" ) {
@@ -19692,7 +19705,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
       if ( "$]" >= 5.008 ) {
         binmode( $fh, ":encoding($encoding)" );
       }
-    } else {
+    }
+    else {
       seek $fh, $pos, SEEK_SET
         or croak( sprintf "Can't reset position to the top of '$filename'" );
     }
@@ -19709,6 +19723,7 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
     my $pod_sect = '';
     my $pod_data = '';
     my $in_end = 0;
+    my $encoding = '';
   
     while (defined( my $line = <$fh> )) {
       my $line_num = $.;
@@ -19735,97 +19750,114 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
             $pod_data = '';
           }
           $pod_sect = $1;
-  
-        } elsif ( $self->{collect_pod} ) {
-          $pod_data .= "$line\n";
-  
         }
-  
-      } elsif ( $is_cut ) {
-  
+        elsif ( $self->{collect_pod} ) {
+          if ( $self->{decode_pod} && $line =~ /^=encoding ([\w-]+)/ ) {
+            $encoding = $1;
+          }
+          $pod_data .= "$line\n";
+        }
+        next;
+      }
+      elsif ( $is_cut ) {
         if ( $self->{collect_pod} && length( $pod_data ) ) {
           $pod{$pod_sect} = $pod_data;
           $pod_data = '';
         }
         $pod_sect = '';
+        next;
+      }
   
-      } else {
+      # Skip after __END__
+      next if $in_end;
   
-        # Skip after __END__
-        next if $in_end;
+      # Skip comments in code
+      next if $line =~ /^\s*#/;
   
-        # Skip comments in code
-        next if $line =~ /^\s*#/;
+      # Would be nice if we could also check $in_string or something too
+      if ($line eq '__END__') {
+        $in_end++;
+        next;
+      }
   
-        # Would be nice if we could also check $in_string or something too
-        if ($line eq '__END__') {
-          $in_end++;
-          next;
-        }
-        last if $line eq '__DATA__';
+      last if $line eq '__DATA__';
   
-        # parse $line to see if it's a $VERSION declaration
-        my( $version_sigil, $version_fullname, $version_package ) =
-            index($line, 'VERSION') >= 1
-                ? $self->_parse_version_expression( $line )
-                : ();
+      # parse $line to see if it's a $VERSION declaration
+      my( $version_sigil, $version_fullname, $version_package ) =
+        index($line, 'VERSION') >= 1
+          ? $self->_parse_version_expression( $line )
+          : ();
   
-        if ( $line =~ /$PKG_REGEXP/o ) {
-          $package = $1;
-          my $version = $2;
-          push( @packages, $package ) unless grep( $package eq $_, @packages );
-          $need_vers = defined $version ? 0 : 1;
+      if ( $line =~ /$PKG_REGEXP/o or $line =~ /$CLASS_REGEXP/ ) {
+        $package = $1;
+        my $version = $2;
+        push( @packages, $package ) unless grep( $package eq $_, @packages );
+        $need_vers = defined $version ? 0 : 1;
   
-          if ( not exists $vers{$package} and defined $version ){
-            # Upgrade to a version object.
-            my $dwim_version = eval { _dwim_version($version) };
-            croak "Version '$version' from $self->{filename} does not appear to be valid:\n$line\n\nThe fatal error was: $@\n"
-                unless defined $dwim_version;  # "0" is OK!
-            $vers{$package} = $dwim_version;
-          }
-  
-        # VERSION defined with full package spec, i.e. $Module::VERSION
-        } elsif ( $version_fullname && $version_package ) {
-          push( @packages, $version_package ) unless grep( $version_package eq $_, @packages );
-          $need_vers = 0 if $version_package eq $package;
-  
-          unless ( defined $vers{$version_package} && length $vers{$version_package} ) {
-          $vers{$version_package} = $self->_evaluate_version_line( $version_sigil, $version_fullname, $line );
-        }
-  
-        # first non-comment line in undeclared package main is VERSION
-        } elsif ( $package eq 'main' && $version_fullname && !exists($vers{main}) ) {
-          $need_vers = 0;
-          my $v = $self->_evaluate_version_line( $version_sigil, $version_fullname, $line );
-          $vers{$package} = $v;
-          push( @packages, 'main' );
-  
-        # first non-comment line in undeclared package defines package main
-        } elsif ( $package eq 'main' && !exists($vers{main}) && $line =~ /\w/ ) {
-          $need_vers = 1;
-          $vers{main} = '';
-          push( @packages, 'main' );
-  
-        # only keep if this is the first $VERSION seen
-        } elsif ( $version_fullname && $need_vers ) {
-          $need_vers = 0;
-          my $v = $self->_evaluate_version_line( $version_sigil, $version_fullname, $line );
-  
-          unless ( defined $vers{$package} && length $vers{$package} ) {
-            $vers{$package} = $v;
-          }
+        if ( not exists $vers{$package} and defined $version ){
+          # Upgrade to a version object.
+          my $dwim_version = eval { _dwim_version($version) };
+          croak "Version '$version' from $self->{filename} does not appear to be valid:\n$line\n\nThe fatal error was: $@\n"
+            unless defined $dwim_version;  # "0" is OK!
+          $vers{$package} = $dwim_version;
         }
       }
-    }
+  
+      # VERSION defined with full package spec, i.e. $Module::VERSION
+      elsif ( $version_fullname && $version_package ) {
+        # we do NOT save this package in found @packages
+        $need_vers = 0 if $version_package eq $package;
+  
+        unless ( defined $vers{$version_package} && length $vers{$version_package} ) {
+          $vers{$version_package} = $self->_evaluate_version_line( $version_sigil, $version_fullname, $line );
+        }
+      }
+  
+      # first non-comment line in undeclared package main is VERSION
+      elsif ( $package eq 'main' && $version_fullname && !exists($vers{main}) ) {
+        $need_vers = 0;
+        my $v = $self->_evaluate_version_line( $version_sigil, $version_fullname, $line );
+        $vers{$package} = $v;
+        push( @packages, 'main' );
+      }
+  
+      # first non-comment line in undeclared package defines package main
+      elsif ( $package eq 'main' && !exists($vers{main}) && $line =~ /\w/ ) {
+        $need_vers = 1;
+        $vers{main} = '';
+        push( @packages, 'main' );
+      }
+  
+      # only keep if this is the first $VERSION seen
+      elsif ( $version_fullname && $need_vers ) {
+        $need_vers = 0;
+        my $v = $self->_evaluate_version_line( $version_sigil, $version_fullname, $line );
+  
+        unless ( defined $vers{$package} && length $vers{$package} ) {
+          $vers{$package} = $v;
+        }
+      }
+    } # end loop over each line
   
     if ( $self->{collect_pod} && length($pod_data) ) {
       $pod{$pod_sect} = $pod_data;
+    }
+  
+    if ( $self->{decode_pod} && $encoding ) {
+      require Encode;
+      $_ = Encode::decode( $encoding, $_ ) for values %pod;
     }
   
     $self->{versions} = \%vers;
     $self->{packages} = \@packages;
     $self->{pod} = \%pod;
     $self->{pod_headings} = \@pod;
+  }
+  
+  sub __uniq (@)
+  {
+      my (%seen, $key);
+      grep !$seen{ $key = $_ }++, @_;
   }
   
   {
@@ -19843,7 +19875,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
       sub {
         local $sigil$variable_name;
         $line;
-        \$$variable_name
+        return \$$variable_name if defined \$$variable_name;
+        return \$Module::Metadata::_version::p${pn}::$variable_name;
       };
     };
   
@@ -19954,7 +19987,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
       if ( defined( $mod ) && length( $mod ) &&
            exists( $self->{versions}{$mod} ) ) {
           return $self->{versions}{$mod};
-      } else {
+      }
+      else {
           return undef;
       }
   }
@@ -19965,7 +19999,8 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
       if ( defined( $sect ) && length( $sect ) &&
            exists( $self->{pod}{$sect} ) ) {
           return $self->{pod}{$sect};
-      } else {
+      }
+      else {
           return undef;
       }
   }
@@ -19973,10 +20008,10 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   sub is_indexable {
     my ($self, $package) = @_;
   
-    my @indexable_packages = grep { $_ ne 'main' } $self->packages_inside;
+    my @indexable_packages = grep $_ ne 'main', $self->packages_inside;
   
     # check for specific package, if provided
-    return !! grep { $_ eq $package } @indexable_packages if $package;
+    return !! grep $_ eq $package, @indexable_packages if $package;
   
     # otherwise, check for any indexable packages at all
     return !! @indexable_packages;
@@ -19984,9 +20019,19 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   
   1;
   
+  __END__
+  
+  =pod
+  
+  =encoding UTF-8
+  
   =head1 NAME
   
   Module::Metadata - Gather package and POD information from perl module files
+  
+  =head1 VERSION
+  
+  version 1.000038
   
   =head1 SYNOPSIS
   
@@ -20010,7 +20055,7 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   
   =head1 CLASS METHODS
   
-  =head2 C<< new_from_file($filename, collect_pod => 1) >>
+  =head2 C<< new_from_file($filename, collect_pod => 1, decode_pod => 1) >>
   
   Constructs a C<Module::Metadata> object given the path to a file.  Returns
   undef if the filename does not exist.
@@ -20023,7 +20068,10 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   it is skipped before processing, and the content of the file is also decoded
   appropriately starting from perl 5.8.
   
-  =head2 C<< new_from_handle($handle, $filename, collect_pod => 1) >>
+  Alternatively, if C<decode_pod> is set, it will decode the collected pod
+  sections according to the C<=encoding> declaration.
+  
+  =head2 C<< new_from_handle($handle, $filename, collect_pod => 1, decode_pod => 1) >>
   
   This works just like C<new_from_file>, except that a handle can be provided
   as the first argument.
@@ -20036,15 +20084,15 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   You are responsible for setting the decoding layers on C<$handle> if
   required.
   
-  =head2 C<< new_from_module($module, collect_pod => 1, inc => \@dirs) >>
+  =head2 C<< new_from_module($module, collect_pod => 1, inc => \@dirs, decode_pod => 1) >>
   
   Constructs a C<Module::Metadata> object given a module or package name.
   Returns undef if the module cannot be found.
   
-  In addition to accepting the C<collect_pod> argument as described above,
-  this method accepts a C<inc> argument which is a reference to an array of
-  directories to search for the module.  If none are given, the default is
-  @INC.
+  In addition to accepting the C<collect_pod> and C<decode_pod> arguments as
+  described above, this method accepts a C<inc> argument which is a reference to
+  an array of directories to search for the module.  If none are given, the
+  default is @INC.
   
   If the file that contains the module begins by an UTF-8, UTF-16BE or
   UTF-16LE byte-order mark, then it is skipped before processing, and the
@@ -20187,10 +20235,23 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   
   =head2 C<< is_indexable($package) >> or C<< is_indexable() >>
   
+  Available since version 1.000020.
+  
   Returns a boolean indicating whether the package (if provided) or any package
   (otherwise) is eligible for indexing by PAUSE, the Perl Authors Upload Server.
   Note This only checks for valid C<package> declarations, and does not take any
   ownership information into account.
+  
+  =head1 SUPPORT
+  
+  Bugs may be submitted through L<the RT bug tracker|https://rt.cpan.org/Public/Dist/Display.html?Name=Module-Metadata>
+  (or L<bug-Module-Metadata@rt.cpan.org|mailto:bug-Module-Metadata@rt.cpan.org>).
+  
+  There is also a mailing list available for users of this distribution, at
+  L<http://lists.perl.org/list/cpan-workers.html>.
+  
+  There is also an irc channel available for users of this distribution, at
+  L<C<#toolchain> on C<irc.perl.org>|irc://irc.perl.org/#toolchain>.
   
   =head1 AUTHOR
   
@@ -20199,6 +20260,110 @@ $fatpacked{"Module/Metadata.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<
   
   Released as Module::Metadata by Matt S Trout (mst) <mst@shadowcat.co.uk> with
   assistance from David Golden (xdg) <dagolden@cpan.org>.
+  
+  =head1 CONTRIBUTORS
+  
+  =for stopwords Karen Etheridge David Golden Vincent Pit Matt S Trout Chris Nehren Graham Knop Olivier Mengué Tomas Doran Christian Walde Craig A. Berry Tatsuhiko Miyagawa tokuhirom 'BinGOs' Williams Mitchell Steinbrunner Edward Zborowski Gareth Harper James Raspass Jerry D. Hedden Josh Jore Kent Fredric Leon Timmermans Peter Rabbitson Steve Hay
+  
+  =over 4
+  
+  =item *
+  
+  Karen Etheridge <ether@cpan.org>
+  
+  =item *
+  
+  David Golden <dagolden@cpan.org>
+  
+  =item *
+  
+  Vincent Pit <perl@profvince.com>
+  
+  =item *
+  
+  Matt S Trout <mst@shadowcat.co.uk>
+  
+  =item *
+  
+  Chris Nehren <apeiron@cpan.org>
+  
+  =item *
+  
+  Graham Knop <haarg@haarg.org>
+  
+  =item *
+  
+  Olivier Mengué <dolmen@cpan.org>
+  
+  =item *
+  
+  Tomas Doran <bobtfish@bobtfish.net>
+  
+  =item *
+  
+  Christian Walde <walde.christian@googlemail.com>
+  
+  =item *
+  
+  Craig A. Berry <cberry@cpan.org>
+  
+  =item *
+  
+  Tatsuhiko Miyagawa <miyagawa@bulknews.net>
+  
+  =item *
+  
+  tokuhirom <tokuhirom@gmail.com>
+  
+  =item *
+  
+  Chris 'BinGOs' Williams <chris@bingosnet.co.uk>
+  
+  =item *
+  
+  David Mitchell <davem@iabyn.com>
+  
+  =item *
+  
+  David Steinbrunner <dsteinbrunner@pobox.com>
+  
+  =item *
+  
+  Edward Zborowski <ed@rubensteintech.com>
+  
+  =item *
+  
+  Gareth Harper <gareth@broadbean.com>
+  
+  =item *
+  
+  James Raspass <jraspass@gmail.com>
+  
+  =item *
+  
+  Jerry D. Hedden <jdhedden@cpan.org>
+  
+  =item *
+  
+  Josh Jore <jjore@cpan.org>
+  
+  =item *
+  
+  Kent Fredric <kentnl@cpan.org>
+  
+  =item *
+  
+  Leon Timmermans <fawaka@gmail.com>
+  
+  =item *
+  
+  Peter Rabbitson <ribasushi@cpan.org>
+  
+  =item *
+  
+  Steve Hay <steve.m.hay@googlemail.com>
+  
+  =back
   
   =head1 COPYRIGHT & LICENSE
   
@@ -23350,10 +23515,9 @@ $fatpacked{"version.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VERSION
       warnings::register_categories(qw/version/);
   }
   
-  use vars qw(@ISA $VERSION $CLASS $STRICT $LAX *declare *qv);
-  
-  $VERSION = 0.9912;
-  $CLASS = 'version';
+  our $VERSION = 0.9929;
+  our $CLASS = 'version';
+  our (@ISA, $STRICT, $LAX);
   
   # !!!!Delete this next block completely when adding to Perl core!!!!
   {
@@ -23375,6 +23539,7 @@ $fatpacked{"version.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VERSION
   	    *version::stringify = \&version::vpp::stringify;
   	    *{'version::(""'} = \&version::vpp::stringify;
   	    *{'version::(<=>'} = \&version::vpp::vcmp;
+  	    *{'version::(cmp'} = \&version::vpp::vcmp;
   	    *version::parse = \&version::vpp::parse;
   	}
       }
@@ -23393,6 +23558,7 @@ $fatpacked{"version.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VERSION
   	    *version::stringify = \&version::vxs::stringify;
   	    *{'version::(""'} = \&version::vxs::stringify;
   	    *{'version::(<=>'} = \&version::vxs::VCMP;
+  	    *{'version::(cmp'} = \&version::vxs::VCMP;
   	    *version::parse = \&version::vxs::parse;
   	}
       }
@@ -23403,7 +23569,11 @@ $fatpacked{"version.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VERSION
   *version::is_lax = \&version::regex::is_lax;
   *version::is_strict = \&version::regex::is_strict;
   *LAX = \$version::regex::LAX;
+  *LAX_DECIMAL_VERSION = \$version::regex::LAX_DECIMAL_VERSION;
+  *LAX_DOTTED_DECIMAL_VERSION = \$version::regex::LAX_DOTTED_DECIMAL_VERSION;
   *STRICT = \$version::regex::STRICT;
+  *STRICT_DECIMAL_VERSION = \$version::regex::STRICT_DECIMAL_VERSION;
+  *STRICT_DOTTED_DECIMAL_VERSION = \$version::regex::STRICT_DOTTED_DECIMAL_VERSION;
   
   sub import {
       no strict 'refs';
@@ -23472,9 +23642,7 @@ $fatpacked{"version/regex.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'V
   
   use strict;
   
-  use vars qw($VERSION $CLASS $STRICT $LAX);
-  
-  $VERSION = 0.9912;
+  our $VERSION = 0.9929;
   
   #--------------------------------------------------------------------------#
   # Version regexp components
@@ -23527,19 +23695,19 @@ $fatpacked{"version/regex.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'V
   
   # Strict decimal version number.
   
-  my $STRICT_DECIMAL_VERSION =
+  our $STRICT_DECIMAL_VERSION =
       qr/ $STRICT_INTEGER_PART $FRACTION_PART? /x;
   
   # Strict dotted-decimal version number.  Must have both leading "v" and
   # at least three parts, to avoid confusion with decimal syntax.
   
-  my $STRICT_DOTTED_DECIMAL_VERSION =
+  our $STRICT_DOTTED_DECIMAL_VERSION =
       qr/ v $STRICT_INTEGER_PART $STRICT_DOTTED_DECIMAL_PART{2,} /x;
   
   # Complete strict version number syntax -- should generally be used
   # anchored: qr/ \A $STRICT \z /x
   
-  $STRICT =
+  our $STRICT =
       qr/ $STRICT_DECIMAL_VERSION | $STRICT_DOTTED_DECIMAL_VERSION /x;
   
   #--------------------------------------------------------------------------#
@@ -23550,8 +23718,8 @@ $fatpacked{"version/regex.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'V
   # allowing an alpha suffix or allowing a leading or trailing
   # decimal-point
   
-  my $LAX_DECIMAL_VERSION =
-      qr/ $LAX_INTEGER_PART (?: \. | $FRACTION_PART $LAX_ALPHA_PART? )?
+  our $LAX_DECIMAL_VERSION =
+      qr/ $LAX_INTEGER_PART (?: $FRACTION_PART | \. )? $LAX_ALPHA_PART?
   	|
   	$FRACTION_PART $LAX_ALPHA_PART?
       /x;
@@ -23562,7 +23730,7 @@ $fatpacked{"version/regex.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'V
   # enough, without the leading "v", Perl takes .1.2 to mean v0.1.2,
   # so when there is no "v", the leading part is optional
   
-  my $LAX_DOTTED_DECIMAL_VERSION =
+  our $LAX_DOTTED_DECIMAL_VERSION =
       qr/
   	v $LAX_INTEGER_PART (?: $LAX_DOTTED_DECIMAL_PART+ $LAX_ALPHA_PART? )?
   	|
@@ -23575,8 +23743,8 @@ $fatpacked{"version/regex.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'V
   # The string 'undef' is a special case to make for easier handling
   # of return values from ExtUtils::MM->parse_version
   
-  $LAX =
-      qr/ undef | $LAX_DECIMAL_VERSION | $LAX_DOTTED_DECIMAL_VERSION /x;
+  our $LAX =
+      qr/ undef | $LAX_DOTTED_DECIMAL_VERSION | $LAX_DECIMAL_VERSION /x;
   
   #--------------------------------------------------------------------------#
   
@@ -23712,9 +23880,11 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   use warnings::register;
   
   use Config;
-  use vars qw($VERSION $CLASS @ISA $LAX $STRICT $WARN_CATEGORY);
-  $VERSION = 0.9912;
-  $CLASS = 'version::vpp';
+  
+  our $VERSION = 0.9929;
+  our $CLASS = 'version::vpp';
+  our ($LAX, $STRICT, $WARN_CATEGORY);
+  
   if ($] > 5.015) {
       warnings::register_categories(qw/version/);
       $WARN_CATEGORY = 'version';
@@ -24090,7 +24260,7 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   	$$rv->{width} = $width;
       }
   
-      while (isDIGIT($pos)) {
+      while (isDIGIT($pos) || $pos eq '_') {
   	$pos++;
       }
       if (!isALPHA($pos)) {
@@ -24111,6 +24281,7 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
    		if ( !$qv && $s > $start && $saw_decimal == 1 ) {
   		    $mult *= 100;
    		    while ( $s < $end ) {
+  			next if $s eq '_';
   			$orev = $rev;
    			$rev += $s * $mult;
    			$mult /= 10;
@@ -24130,6 +24301,7 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
     		}
    		else {
    		    while (--$end >= $s) {
+  			next if $end eq '_';
   			$orev = $rev;
    			$rev += $end * $mult;
    			$mult *= 10;
@@ -24151,14 +24323,7 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   		last;
   	    }
   	    elsif ( $pos eq '.' ) {
-  		$pos++;
-  		if ($qv) {
-  		    # skip leading zeros
-  		    while ($pos eq '0') {
-  			$pos++;
-  		    }
-  		}
-  		$s = $pos;
+  		$s = ++$pos;
   	    }
   	    elsif ( $pos eq '_' && isDIGIT($pos+1) ) {
   		$s = ++$pos;
@@ -24174,7 +24339,7 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   		last;
   	    }
   	    if ( $qv ) {
-  		while ( isDIGIT($pos) ) {
+  		while ( isDIGIT($pos) || $pos eq '_') {
   		    $pos++;
   		}
   	    }
@@ -24294,7 +24459,7 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
       my $s = scan_version($value, \$self, $qv);
   
       if ($s) { # must be something left over
-  	warn("Version string '%s' contains invalid data; "
+  	warn(sprintf "Version string '%s' contains invalid data; "
   		   ."ignoring: '%s'", $value, $s);
       }
   
@@ -24309,7 +24474,6 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   	require Carp;
   	Carp::croak("Invalid version object");
       }
-      my $width = $self->{width} || 3;
       my $alpha = $self->{alpha} || "";
       my $len = $#{$self->{version}};
       my $digit = $self->{version}[0];
@@ -24319,28 +24483,12 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   	warnings::warn($WARN_CATEGORY, 'alpha->numify() is lossy');
       }
   
-      for ( my $i = 1 ; $i < $len ; $i++ ) {
+      for ( my $i = 1 ; $i <= $len ; $i++ ) {
   	$digit = $self->{version}[$i];
-  	if ( $width < 3 ) {
-  	    my $denom = 10**(3-$width);
-  	    my $quot = int($digit/$denom);
-  	    my $rem = $digit - ($quot * $denom);
-  	    $string .= sprintf("%0".$width."d_%d", $quot, $rem);
-  	}
-  	else {
-  	    $string .= sprintf("%03d", $digit);
-  	}
+  	$string .= sprintf("%03d", $digit);
       }
   
-      if ( $len > 0 ) {
-  	$digit = $self->{version}[$len];
-  	if ( $alpha && $width == 3 ) {
-  	    $string .= "_";
-  	}
-  	$string .= sprintf("%0".$width."d", $digit);
-      }
-      else # $len = 0
-      {
+      if ( $len == 0 ) {
   	$string .= sprintf("000");
       }
   
@@ -24353,26 +24501,14 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   	require Carp;
   	Carp::croak("Invalid version object");
       }
-      my $alpha = $self->{alpha} || "";
-      my $qv = $self->{qv} || "";
   
       my $len = $#{$self->{version}};
       my $digit = $self->{version}[0];
       my $string = sprintf("v%d", $digit );
   
-      for ( my $i = 1 ; $i < $len ; $i++ ) {
+      for ( my $i = 1 ; $i <= $len ; $i++ ) {
   	$digit = $self->{version}[$i];
   	$string .= sprintf(".%d", $digit);
-      }
-  
-      if ( $len > 0 ) {
-  	$digit = $self->{version}[$len];
-  	if ( $alpha ) {
-  	    $string .= sprintf("_%0d", $digit);
-  	}
-  	else {
-  	    $string .= sprintf(".%0d", $digit);
-  	}
       }
   
       if ( $len <= 2 ) {
@@ -24398,8 +24534,8 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   }
   
   sub vcmp {
-      require UNIVERSAL;
       my ($left,$right,$swap) = @_;
+      die "Usage: version::vcmp(lobj, robj, ...)" if @_ < 2;
       my $class = ref($left);
       unless ( UNIVERSAL::isa($right, $class) ) {
   	$right = $class->new($right);
@@ -24426,20 +24562,6 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
       while ( $i <= $m && $retval == 0 ) {
   	$retval = $left->{version}[$i] <=> $right->{version}[$i];
   	$i++;
-      }
-  
-      # tiebreaker for alpha with identical terms
-      if ( $retval == 0
-  	&& $l == $r
-  	&& $left->{version}[$m] == $right->{version}[$m]
-  	&& ( $lalpha || $ralpha ) ) {
-  
-  	if ( $lalpha && !$ralpha ) {
-  	    $retval = -1;
-  	}
-  	elsif ( $ralpha && !$lalpha) {
-  	    $retval = +1;
-  	}
       }
   
       # possible match except for trailing 0's
@@ -24563,6 +24685,7 @@ $fatpacked{"version/vpp.pm"} = '#line '.(1+__LINE__).' "'.__FILE__."\"\n".<<'VER
   	    $magic = $magic->MOREMAGIC;
   	}
       }
+      $tvalue =~ tr/_//d;
       return $tvalue;
   }
   
@@ -25163,8 +25286,11 @@ Defaults to false.
 
 =item --verify
 
-Verify the integrity of distribution files retrieved from PAUSE using
-CHECKSUMS and SIGNATURES (if found). Defaults to false.
+Verify the integrity of distribution files retrieved from CPAN using CHECKSUMS
+file, and SIGNATURES file (if found in the distribution). Defaults to false.
+
+Using this option does not verify the integrity of the CHECKSUMS file, and it's
+unsafe to rely on this option if you're using a CPAN mirror that you do not trust.
 
 =item --report-perl-version
 

@@ -1,4 +1,4 @@
-=head2 Fri May 18 06:39:30 2018: C<Module> L<App::cpanminus|App::cpanminus>
+=head2 Tue Oct 20 10:00:25 2026: C<Module> L<App::cpanminus|App::cpanminus>
 
 =over 4
 
@@ -12,7 +12,7 @@ C<LINKTYPE: dynamic>
 
 =item *
 
-C<VERSION: 1.7044>
+C<VERSION: 1.7049>
 
 =item *
 
